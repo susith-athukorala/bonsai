@@ -94,14 +94,22 @@ nav a:hover{color:var(--ink);background:var(--paper)}
 /* record */
 dialog{border:0;padding:0;border-radius:10px;width:min(1120px,96vw);max-height:94vh;background:var(--bg);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.45);overflow:hidden}
 dialog::backdrop{background:rgba(8,12,9,.6)}
-.rec{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);max-height:94vh}
-.viewer{background:var(--photo);display:flex;flex-direction:column;min-height:0}
-.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;flex:1;scrollbar-width:none}
-.slides figure{flex:0 0 100%;scroll-snap-align:start;margin:0;display:grid;place-items:center;padding:12px}
-.slides img{max-width:100%;max-height:78vh;object-fit:contain}
-.vnav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;color:#4d554f;font-size:14px}
-.vnav button,.tnav button{min-height:40px;min-width:44px;padding:0 12px;border:1px solid #d6d5cf;border-radius:6px;background:#fff;color:#1b201c;font:inherit;cursor:pointer}
-.info{padding:26px 26px 20px;overflow-y:auto}
+.rec{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);height:min(94vh,900px)}
+.viewer{background:var(--photo);display:flex;flex-direction:column;min-height:0;height:100%}
+.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;flex:1;scrollbar-width:none;width:100%}
+.slides figure{flex:0 0 100%;height:100%;scroll-snap-align:start;margin:0;display:flex;align-items:center;justify-content:center;padding:16px;min-height:0}
+.slides img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.stage{position:relative;flex:1 1 0;min-height:0;display:flex}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:48px;height:48px;border-radius:24px;border:0;background:rgba(255,255,255,.92);color:#1b201c;font-size:28px;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.arrow.l{left:10px}.arrow.r{right:10px}.arrow[disabled]{opacity:.3;cursor:default}
+.strip{display:flex;gap:8px;align-items:center;padding:8px 12px 12px;overflow-x:auto}
+.strip button{flex:none;width:64px;height:80px;padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;background:#fff;cursor:pointer;opacity:.7}
+.strip button[aria-current=true]{border-color:var(--green);opacity:1}
+.strip img{width:100%;height:100%;object-fit:cover}
+.strip span{margin-left:auto;padding-left:8px;font-size:14px;color:#4d554f;white-space:nowrap}
+.many{position:absolute;right:10px;bottom:10px;font:500 13px "Zen Kaku Gothic New",sans-serif;background:rgba(27,32,28,.78);color:#fff;padding:3px 10px;border-radius:12px}
+.tnav button{min-height:40px;min-width:44px;padding:0 12px;border:1px solid #d6d5cf;border-radius:6px;background:#fff;color:#1b201c;font:inherit;cursor:pointer}
+.info{padding:26px 26px 20px;overflow-y:auto;min-height:0}
 .info h2{font-size:clamp(26px,3vw,34px);margin:4px 0 4px}
 .info .bot{color:var(--soft);margin:0}
 .info .note{font-size:14px;color:var(--soft);margin:2px 0 0}
@@ -134,7 +142,7 @@ footer{color:var(--soft);font-size:14px;padding-top:0}
 footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 @media (max-width:860px){.heroText,.feat,.about .wrap{grid-template-columns:1fr}.notes .wrap{grid-template-columns:1fr}
- .rec{grid-template-columns:1fr;max-height:none}dialog{overflow-y:auto}.slides img{max-height:60vh}}
+ .rec{grid-template-columns:1fr;height:auto}dialog{overflow-y:auto}.viewer{height:auto}.stage{flex:none;height:62vh}}
 @media (max-width:600px){nav a{padding:10px 8px}.brand span{font-size:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.cap h3{font-size:16px}.search{width:100%}}
 </style>
 </head>
@@ -182,8 +190,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 <dialog id="dlg" aria-labelledby="recTitle"><div style="position:relative">
  <button class="close" id="closeBtn" aria-label="Close">×</button>
  <div class="rec">
-  <div class="viewer"><div class="slides" id="slides"></div>
-   <div class="vnav"><button id="pPrev" aria-label="Previous photo">‹</button><span id="pCount"></span><button id="pNext" aria-label="Next photo">›</button></div></div>
+  <div class="viewer"><div class="stage"><button class="arrow l" id="pPrev" aria-label="Previous photo">‹</button><div class="slides" id="slides"></div><button class="arrow r" id="pNext" aria-label="Next photo">›</button></div>
+   <div class="strip" id="strip"></div></div>
   <div class="info" id="info"></div>
  </div>
 </div></dialog>
@@ -221,7 +229,7 @@ const render=()=>{
  const s=q.value.trim().toLowerCase();
  const list=T.filter(t=>(filt==='All'||t.group===filt)&&(!s||[t.title,t.common,t.bot,t.style].join(' ').toLowerCase().includes(s)));
  chips.innerHTML=['All',...groups].map(g=>`<button class="chip" aria-pressed="${g===filt}" data-f="${esc(g)}">${esc(g)}<small>${cnt(g)}</small></button>`).join('');
- grid.innerHTML=list.length?list.map(t=>`<button class="card" data-open="${slug(t)}"><div class="thumb"><img src="${S(t.cover)}" alt="${esc(t.title)}" loading="lazy"><span class="no">No. ${esc(num(t))}</span></div>
+ grid.innerHTML=list.length?list.map(t=>`<button class="card" data-open="${slug(t)}"><div class="thumb"><img src="${S(t.cover)}" alt="${esc(t.title)}" loading="lazy"><span class="no">No. ${esc(num(t))}</span>${t.photos.length>1?`<span class="many">${t.photos.length} photos</span>`:''}</div>
   <div class="cap"><h3>${esc(t.title)}</h3><p class="bot">${esc(t.bot)}</p><p class="st">${esc(t.styleShort)}</p></div></button>`).join(''):`<p class="empty">No trees match that search.</p>`;
 };
 render();
@@ -233,12 +241,15 @@ document.getElementById('notesWrap').insertAdjacentHTML('beforeend',['Watering',
 document.getElementById('aboutText').textContent=DATA.text['About me']||'';
 
 /* record */
-const dlg=document.getElementById('dlg'),slides=document.getElementById('slides'),info=document.getElementById('info'),pCount=document.getElementById('pCount');
+const dlg=document.getElementById('dlg'),slides=document.getElementById('slides'),info=document.getElementById('info'),strip=document.getElementById('strip');
 let cur=-1;
 const open=id=>{const i=T.findIndex(t=>slug(t)===id);if(i<0)return;cur=i;const t=T[i];
  slides.innerHTML=t.photos.map((p,j)=>`<figure><img src="${L(p.f)}" alt="${esc(t.title)}${p.view?', '+esc(p.view.toLowerCase())+' view':''}" ${j?'loading="lazy"':''}></figure>`).join('');
+ const many=t.photos.length>1;
+ strip.innerHTML=many?t.photos.map((p,j)=>`<button data-go="${j}" aria-label="Show photo ${j+1}"><img src="${S(p.f)}" alt=""></button>`).join('')+`<span id="pCount"></span>`:'';
+ strip.style.display=many?'flex':'none';
+ document.getElementById('pPrev').style.display=document.getElementById('pNext').style.display=many?'':'none';
  slides.scrollLeft=0;upd();
- document.querySelector('.vnav').style.visibility=t.photos.length>1?'visible':'hidden';
  info.innerHTML=`<div class="eyebrow">No. ${esc(num(t))} · ${esc(t.group)}</div><h2 id="recTitle">${esc(t.title)}</h2><p class="bot">${esc(t.bot)}</p>${t.botNote?`<p class="note">${esc(t.botNote)}</p>`:''}
  <p class="desc">${esc(t.desc)}</p><dl class="placard">${facts(t).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
  ${t.history.length?`<h3>Record</h3><ol class="time">${t.history.map(h=>`<li><b>${esc(h.date)}${h.event?' · '+esc(h.event):''}</b>${esc(h.notes)}</li>`).join('')}</ol>`:''}
@@ -246,10 +257,11 @@ const open=id=>{const i=T.findIndex(t=>slug(t)===id);if(i<0)return;cur=i;const t
  info.scrollTop=0;
  if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);
  if(!dlg.open)dlg.showModal();};
-const upd=()=>{const n=slides.children.length,i=Math.round(slides.scrollLeft/(slides.clientWidth||1));pCount.textContent=n>1?`Photo ${i+1} of ${n}`:''};
+const upd=()=>{const n=slides.children.length,i=Math.round(slides.scrollLeft/(slides.clientWidth||1));const c=document.getElementById('pCount');if(c)c.textContent=`Photo ${i+1} of ${n}`;strip.querySelectorAll('[data-go]').forEach((b,j)=>b.setAttribute('aria-current',j===i));document.getElementById('pPrev').disabled=i<=0;document.getElementById('pNext').disabled=i>=n-1};
 slides.addEventListener('scroll',()=>requestAnimationFrame(upd));
 const step=d=>{slides.scrollTo({left:(Math.round(slides.scrollLeft/slides.clientWidth)+d)*slides.clientWidth,behavior:'smooth'})};
 document.getElementById('pPrev').addEventListener('click',()=>step(-1));
+strip.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)slides.scrollTo({left:+b.dataset.go*slides.clientWidth,behavior:'smooth'})});
 document.getElementById('pNext').addEventListener('click',()=>step(1));
 info.addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b)open(slug(T[(cur+ +b.dataset.step+T.length)%T.length]))});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)open(b.dataset.open)});
